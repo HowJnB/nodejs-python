@@ -1,0 +1,110 @@
+name: Build and Deploy
+on:
+#   schedule:  
+#     - cron: '00 00,12 * * *'  
+    workflow_dispatch:
+jobs:
+    #----------------
+    # Build and batch wheel packages for new releases
+    #-----------
+    build-dists:
+        runs-on: ubuntu-latest
+        outputs:
+            batch_ids: ${{ steps.batch-dists.outputs.batch_ids }}
+        steps:
+          - name: Checkout repository code
+            uses: actions/checkout@v7
+            #---o
+          - name: Set up Python environment
+            uses: actions/setup-python@v7
+            with:
+                python-version: '3.13'
+            #---o
+          - name: Install build dependencies
+            run: |
+                pip install --upgrade pip
+                pip install build
+            #---o
+          - name: Generate list of new releases
+            if: ${{ hashFiles('new_releases.txt') == '' }}
+            run: |
+                python version.py   \
+                    --minver=25     \
+                    --suffix=.dev4  \
+                    --vermsk=x      \
+                > new_releases.txt
+                # echo "12.0.0.dev2" > new_releases.txt
+            #---o
+          - name: Build distribution packages
+            run: |
+                rm -rf {build,dist}/ nodejs-cli/{build,dist}/ 2>/dev/null
+                mkdir -p dist stdcli/dist
+                #--------
+                while IFS= read -r version
+                do  #----
+                    echo "Building package version: ${version}"
+                    echo "${version}" > VERSION.txt
+                    #----
+                    python -m build --wheel .
+                    python -m build --wheel ./stdcli
+                    #----
+                    mv stdcli/dist/* dist/
+                    #----
+                done < new_releases.txt
+            #---o
+          - name: Split dist wheels into batches of 10
+            id: batch-dists
+            run: |
+                batch=0
+                index=0
+                #--------
+                for bdist in $(ls -t dist/*.whl 2>/dev/null)
+                do  #----
+                    batch=$(( (index++ / 10) + 1 ))
+                    where="dist/batches/batch-${batch}"
+                    mkdir -p "${where}" && mv "${bdist}" "${where}/"
+                    #----
+                done
+                #--------
+                echo "batch_ids=[$(seq -s "," 1 ${batch})]" >> "${GITHUB_OUTPUT}"
+            #---o
+          - name: Save batch artifact for next stage
+            uses: actions/upload-artifact@v4
+            with:
+                name: dist-batches
+                path: dist/batches/
+                if-no-files-found: ignore # Suppress warning when no files
+    #----------------
+    # Publish batched source-dist packages to PyPI.org
+    #-----------
+    publish-to-pypi:
+        needs: build-dists
+        if: needs.build-dists.outputs.batch_ids != '[]'
+        runs-on: ubuntu-latest
+#       environment: pypi
+        permissions:
+            contents: read # Required for actions/checkout if private repo
+            id-token: write # Required for Trusted Publishing
+        strategy:
+            matrix:
+                batch: ${{ fromJson(needs.build-dists.outputs.batch_ids) }}
+            max-parallel: 1 # Ensures batches run sequentially
+        steps:
+          - name: Download batch artifact from previous stage
+            uses: actions/download-artifact@v4
+            with:
+                name: dist-batches
+                path: dist/batches/
+            #---o
+          - name: Pause for 30-secs between uploads
+            if: matrix.batch != 1
+            run: sleep 30
+            #---o
+          - name: Publish batch ${{ matrix.batch }} to PyPI
+            if: hashFiles(format('dist/batches/batch-{0}/*', matrix.batch)) != ''
+            uses: pypa/gh-action-pypi-publish@release/v1
+            with:
+                packages-dir: dist/batches/batch-${{ matrix.batch }}/
+#               repository-url: https://test.pypi.org/legacy/
+                skip-existing: true
+    #----------------

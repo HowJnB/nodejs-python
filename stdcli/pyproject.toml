@@ -1,0 +1,46 @@
+[build-system]
+requires = [
+    "setuptools>=84.0",
+    "setuptools-dynamic-dependencies"
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nodejs-python-stdcli"
+description = "A lightweight Python package offering the Node.js runtime via standalone CLI commands and modular library imports"
+dynamic = [
+    "version",
+    "dependencies"
+]
+readme = "README.md"
+license = "MIT"
+license-files = [
+    "LICENSE.txt"
+]
+authors = [
+    {name = "Howard JnB", email = "howjnb@gmail.com"}
+]
+requires-python = ">=3.10"
+keywords = [
+    "nodejs"
+]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
+
+[tool.setuptools_dynamic_dependencies]
+dependencies = [
+    "nodejs-python == {version}"
+]
+
+[project.scripts]
+node = "nodejs.node:main"
+npm = "nodejs.npm:main"
+npx = "nodejs.npx:main"
+corepack = "nodejs.corepack:main"
+
+[project.urls]
+repository = "https://github.com/howjnb/nodejs-python"

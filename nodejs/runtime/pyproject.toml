@@ -1,0 +1,32 @@
+[build-system]
+requires = [
+    "setuptools>=84.0"
+]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nodejs-python-runtime"
+description = "Node.js® is a free, open-source, cross-platform JavaScript runtime environment"
+dynamic = [
+    "version"
+]
+license = "MIT"
+license-files = [
+    "LICENSE.txt"
+]
+authors = [
+    {name = "Howard JnB", email = "howjnb@gmail.com"}
+]
+requires-python = ">=3.10"
+keywords = [
+    "nodejs"
+]
+classifiers = [
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
+
+[project.urls]
+repository = "https://github.com/howjnb/nodejs-python"
